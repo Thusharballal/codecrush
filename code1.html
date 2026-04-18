@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+    
+    <script>
+        // --- PASTE FIREBASE CONFIG HERE ---
+        const firebaseConfig = {
+             // Paste your Config Object here
+        };
+        // ---------------------------------
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+    </script>
+
+    <meta charset="UTF-8">
+    <title>Code Rush — Team Terminal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #05080f; --surface: #0d1525; --cyan: #00d4ff; --amber: #f59e0b; --text: #e2e8f8; --border: rgba(255,255,255,0.08); --green: #10b981; --red: #ef4444; }
+        body { background: var(--bg); color: var(--text); font-family: 'Outfit', sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        header { padding: 16px 40px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: #0d1525; }
+        main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; gap: 0; overflow: hidden; }
+
+        .q-card { background: var(--surface); padding: 36px 40px; border-radius: 16px; border: 1px solid var(--border); width: 100%; max-width: 700px; text-align: center; }
+        .q-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+
+        .nav-row { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 700px; margin-top: 18px; gap: 12px; }
+        .nav-btn {
+            padding: 13px 28px; border-radius: 10px; font-weight: 700; font-size: 15px;
+            cursor: pointer; border: 1px solid var(--border); background: #161f33;
+            color: var(--text); font-family: 'Outfit', sans-serif; transition: 0.2s;
+        }
+        .nav-btn:hover:not(:disabled) { border-color: var(--cyan); background: rgba(0,212,255,0.08); color: var(--cyan); }
+        .nav-btn:disabled { opacity: 0.22; cursor: not-allowed; }
+
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 24px; width: 100%; max-width: 700px; }
+        .option {
+            background: #161f33; border: 1px solid var(--border); padding: 18px 20px;
+            border-radius: 10px; cursor: pointer; transition: 0.2s; font-size: 17px;
+            display: flex; align-items: center; gap: 12px;
+        }
+        .option.selected { border-color: var(--cyan); background: rgba(0,212,255,0.1); }
+        .option.submitted-sel { border-color: var(--amber); background: rgba(245, 158, 11, 0.08); }
+        .opt-key { width: 32px; height: 32px; border-radius: 6px; background: rgba(0,212,255,0.12); border: 1px solid rgba(0,212,255,0.25); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono'; font-weight: 700; color: var(--cyan); }
+
+        .btn-submit {
+            flex: 1; padding: 18px; background: var(--green); border: none; border-radius: 10px;
+            font-weight: 800; cursor: pointer; text-transform: uppercase; color: #fff;
+            font-size: 15px; width: 100%; max-width: 700px; margin-top: 18px; transition: 0.2s;
+        }
+        .btn-submit:disabled { opacity: 0.22; cursor: not-allowed; }
+
+        .status-badge { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 5px; text-transform: uppercase; }
+        .s-waiting { background: rgba(61,79,112,0.25); color: #4a5a7a; }
+        .s-submitted { background: rgba(245, 158, 11, 0.1); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.3); }
+        .s-ready { background: rgba(0,212,255,0.1); color: var(--cyan); border: 1px solid rgba(0,212,255,0.25); }
+
+        #overlay { position: fixed; inset: 0; background: #03060b; z-index: 1000; display: flex; align-items: center; justify-content: center; }
+        .login-card { text-align: center; background: var(--surface); padding: 50px; border-radius: 20px; border: 1px solid var(--border); }
+        .login-input { padding: 15px 20px; border-radius: 8px; border: 1px solid var(--border); background: #000; color: #fff; width: 260px; outline: none; }
+        .login-btn { padding: 15px 40px; background: var(--cyan); border: none; border-radius: 8px; font-weight: 800; cursor: pointer; margin-top: 16px; }
+        
+        .toast-wrap { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 999; pointer-events: none; }
+        .toast { background: #0f172a; border: 1px solid var(--border); color: var(--text); padding: 12px 24px; border-radius: 8px; animation: fadeup 0.3s ease; }
+        @keyframes fadeup { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div id="overlay">
+    <div class="login-card">
+        <h1 style="color:var(--cyan);margin:0 0 8px">Code Rush</h1>
+        <p style="color:#4a5a7a;margin:0 0 28px;font-size:14px">Enter team name to join</p>
+        <input type="text" id="t-input" class="login-input" placeholder="Team Name..." onkeydown="if(event.key==='Enter')join()">
+        <br>
+        <button class="login-btn" onclick="join()">Enter Arena &#8594;</button>
+    </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<header>
+    <div id="team-tag" style="color:var(--cyan); font-weight:700; font-size:20px;">TEAM: ---</div>
+    <div id="clock" style="font-family:'JetBrains Mono'; color:var(--amber); font-size:28px;">60:00</div>
+</header>
+
+<main>
+    <div class="q-card">
+        <div class="q-card-top">
+            <div id="q-num" style="color:var(--cyan); font-weight:700; font-size:13px; text-transform:uppercase;">STANDBY</div>
+            <div id="q-status" class="status-badge s-waiting">Waiting for Host</div>
+        </div>
+        <div id="q-text" style="font-size:22px; line-height:1.55; color:var(--text);">Waiting for questions to be pushed...</div>
+    </div>
+
+    <div class="options-grid" id="options"></div>
+
+    <div class="nav-row">
+        <button class="nav-btn" id="btn-prev" onclick="navigate(-1)" disabled>Prev</button>
+        <div id="q-counter" style="font-family:'JetBrains Mono'; font-size:13px; color:#4a5a7a;">Q —</div>
+        <button class="nav-btn" id="btn-next" onclick="navigate(1)" disabled>Next</button>
+    </div>
+
+    <button class="btn-submit" id="sub-btn" onclick="submitCurrent()" disabled>Submit Answer</button>
+</main>
+
+<script>
+let team = "";
+let viewIdx = 0;           
+let questions = [];        
+let selections = {};       
+let submitted  = {};       
+
+function join() {
+    team = document.getElementById('t-input').value.trim();
+    if (!team) return;
+    document.getElementById('team-tag').textContent = "TEAM: " + team.toUpperCase();
+    document.getElementById('overlay').style.display = 'none';
+}
+
+db.ref('game/time').on('value', snap => {
+    document.getElementById('clock').textContent = snap.val() || "60:00";
+});
+
+db.ref('game/current').on('value', snap => {
+    const d = snap.val();
+    if(d) {
+        storeQuestion(d);
+        viewIdx = questions.findIndex(q => q.qNum === d.qNum);
+        renderView();
+        toast("New question received!");
+    }
+});
+
+db.ref('game/all').on('value', snap => {
+    const all = snap.val();
+    if(all) {
+        all.forEach((q, i) => storeQuestion({ qNum: i + 1, text: q.text, opts: q.opts }));
+        viewIdx = 0;
+        renderView();
+        toast(`${all.length} questions loaded!`);
+    }
+});
+
+function storeQuestion(q) {
+    const exists = questions.findIndex(x => x.qNum === q.qNum);
+    if (exists === -1) questions.push(q);
+    else questions[exists] = q;
+    questions.sort((a, b) => a.qNum - b.qNum);
+}
+
+function renderView() {
+    if (!questions.length) return;
+    const q = questions[viewIdx];
+    const qn = q.qNum;
+    const sel = selections[qn] ?? null;
+    const sub = submitted[qn] ?? false;
+    const L = ['A','B','C','D'];
+
+    document.getElementById('q-num').textContent = `QUESTION #${qn}`;
+    document.getElementById('q-text').textContent = q.text;
+
+    const sbadge = document.getElementById('q-status');
+    sbadge.className = sub ? 'status-badge s-submitted' : 'status-badge s-ready';
+    sbadge.textContent = sub ? '✓ Submitted (Update Available)' : 'Answer Now';
+
+    document.getElementById('options').innerHTML = q.opts.map((o, i) => {
+        let cls = 'option';
+        if (sel === i) cls += sub ? ' submitted-sel' : ' selected';
+        return `<div class="${cls}" onclick="pick(${i})">
+            <div class="opt-key">${L[i]}</div>
+            <span>${o}</span>
+        </div>`;
+    }).join('');
+
+    document.getElementById('q-counter').textContent = `Q ${viewIdx + 1} / ${questions.length}`;
+    document.getElementById('btn-prev').disabled = viewIdx === 0;
+    document.getElementById('btn-next').disabled = viewIdx >= questions.length - 1;
+
+    const btn = document.getElementById('sub-btn');
+    btn.disabled = sel === null;
+    btn.textContent = sub ? `Update Answer for Q${qn}` : `Submit Q${qn}`;
+    btn.style.background = sub ? "var(--amber)" : "var(--green)";
+}
+
+function pick(i) {
+    if (!questions.length) return;
+    const qn = questions[viewIdx].qNum;
+    selections[qn] = i;
+    renderView();
+}
+
+function submitCurrent() {
+    if (!questions.length || !team) return;
+    const qn = questions[viewIdx].qNum;
+    const ans = ['A','B','C','D'][selections[qn]];
+    submitted[qn] = true;
+    db.ref(`submissions/${team}/${qn}`).set(ans);
+    renderView();
+    toast(`Q${qn} answer transmitted!`);
+}
+
+function navigate(dir) {
+    const next = viewIdx + dir;
+    if (next < 0 || next >= questions.length) return;
+    viewIdx = next;
+    renderView();
+}
+
+function toast(msg) {
+    const w = document.getElementById('toast-wrap');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    w.appendChild(el);
+    setTimeout(() => el.remove(), 2800);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Code Rush — Host Command Center</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --bg: #03060b; --surface: #0d1525; --cyan: #00d4ff; --amber: #f59e0b; 
+            --text: #e2e8f8; --border: rgba(255,255,255,0.1); --green: #10b981; --red: #ef4444;
+        }
+        * { box-sizing: border-box; }
+        body { 
+            background: var(--bg); color: var(--text); font-family: 'Outfit', sans-serif; 
+            margin: 0; display: grid; grid-template-columns: 400px 1fr; height: 100vh; overflow: hidden; 
+        }
+
+        .panel-left { background: var(--surface); padding: 20px; border-right: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; }
+        .timer-display { 
+            font-family: 'JetBrains Mono'; font-size: 42px; color: var(--amber); text-align: center; 
+            margin-bottom: 14px; background: #000; padding: 18px; border-radius: 12px; border: 2px solid var(--border); 
+        }
+        .input-group { margin-bottom: 10px; }
+        label { font-size: 11px; text-transform: uppercase; color: #94a3b8; display: block; margin-bottom: 4px; letter-spacing: 0.08em; }
+        input, textarea { width: 100%; background: #000; border: 1px solid var(--border); padding: 9px 11px; color: white; border-radius: 6px; font-family: inherit; font-size: 13px; outline: none; }
+        .btn { padding: 11px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; text-transform: uppercase; width: 100%; font-size: 13px; font-family: 'Outfit', sans-serif; }
+        .btn-primary { background: var(--cyan); color: #000; }
+        .btn-ghost { background: #1e293b; color: var(--text); border: 1px solid var(--border); margin-top: 10px; }
+        .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+        .correct-sel-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
+        .corr-btn { padding: 9px 6px; border-radius: 6px; border: 1px solid var(--border); background: #0a0f1c; color: #4a5a7a; font-family: 'JetBrains Mono'; font-size: 14px; font-weight: 700; cursor: pointer; text-align: center; }
+        .corr-btn.sel-correct { background: rgba(16,185,129,0.15); border-color: var(--green); color: var(--green); }
+
+        .q-bank-item { background: #0d1525; padding: 10px 12px; border-radius: 6px; margin-top: 7px; cursor: pointer; border: 1px solid var(--border); font-size: 13px; }
+        .q-bank-item.active { border-color: var(--cyan); background: rgba(0,212,255,0.07); }
+        .ans-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+
+        .panel-right { padding: 28px 32px; overflow-y: auto; background: radial-gradient(circle at top right, #0d1525, #03060b); }
+        .results-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .results-table th { text-align: left; padding: 10px 14px; color: var(--cyan); border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase; background: #0d1525; position: sticky; top: 0; }
+        .ans-pill { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #161f33; border: 1px solid var(--border); font-family: 'JetBrains Mono'; font-weight: 700; }
+        .ans-pill.correct { background: rgba(16,185,129,0.18); border-color: var(--green); color: var(--green); }
+        .ans-pill.wrong { background: rgba(239,68,68,0.15); border-color: var(--red); color: var(--red); }
+        .corr-pill { width: 36px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; background: rgba(16,185,129,0.15); border: 1px solid var(--green); color: var(--green); font-size: 12px; }
+
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 1000; }
+        .toast { background: var(--green); color: #000; padding: 11px 18px; border-radius: 6px; font-weight: 700; margin-top: 8px; animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { transform: translateX(110%); } to { transform: translateX(0); } }
+    </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div class="panel-left">
+    <div class="timer-display" id="clock">60:00</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn btn-primary" onclick="toggleClock()" id="timer-btn">Start Clock</button>
+        <button class="btn btn-ghost" onclick="resetClock()">Reset</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="input-group">
+        <label>Question text</label>
+        <textarea id="q-text" rows="2" placeholder="Type question here..."></textarea>
+    </div>
+    <div class="input-group">
+        <label>Answer options</label>
+        <input type="text" id="opt-A" placeholder="A" style="margin-bottom:4px">
+        <input type="text" id="opt-B" placeholder="B" style="margin-bottom:4px">
+        <input type="text" id="opt-C" placeholder="C" style="margin-bottom:4px">
+        <input type="text" id="opt-D" placeholder="D">
+    </div>
+
+    <div class="input-group">
+        <label>★ Correct answer</label>
+        <div class="correct-sel-row">
+            <button class="corr-btn" id="cb-0" onclick="pickCorr(0)">A</button>
+            <button class="corr-btn" id="cb-1" onclick="pickCorr(1)">B</button>
+            <button class="corr-btn" id="cb-2" onclick="pickCorr(2)">C</button>
+            <button class="corr-btn" id="cb-3" onclick="pickCorr(3)">D</button>
+        </div>
+    </div>
+
+    <button class="btn btn-ghost" onclick="addQ()">+ Add to Bank</button>
+    <div class="divider"></div>
+    <div id="q-bank"></div>
+</div>
+
+<div class="panel-right">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h1 style="font-size:22px;">📊 Live Arena Monitor</h1>
+        <div style="display:flex; gap:10px;">
+            <button class="btn btn-ghost" style="width:auto; padding:10px 20px;" onclick="pushAll()">Push All</button>
+            <button class="btn btn-primary" style="width:auto; padding:10px 20px;" onclick="pushQ()">Push Selected</button>
+        </div>
+    </div>
+
+    <div class="results-wrap">
+        <table class="results-table">
+            <thead>
+                <tr id="t-head"><th>Team</th><th>Score</th></tr>
+                <tr id="corr-row" style="background:rgba(16,185,129,0.04)"></tr>
+            </thead>
+            <tbody id="t-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+// --- PASTE FIREBASE CONFIG HERE ---
+const firebaseConfig = {
+    // Paste your Config Object here
+};
+// ---------------------------------
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let timeLeft = 3600;
+let timerInterval = null;
+let bank = [];
+let selectedIdx = null;
+let corrSelected = null;
+let teamsData = {};
+
+function toggleClock() {
+    const btn = document.getElementById('timer-btn');
+    const disp = document.getElementById('clock');
+    if (timerInterval) {
+        clearInterval(timerInterval); timerInterval = null;
+        btn.textContent = "Resume Clock";
+    } else {
+        btn.textContent = "Pause Clock";
+        timerInterval = setInterval(() => {
+            if (timeLeft > 0) { 
+                timeLeft--; 
+                let m = Math.floor(timeLeft/60), s = timeLeft%60;
+                let str = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+                disp.textContent = str;
+                db.ref('game/time').set(str);
+            }
+        }, 1000);
+    }
+}
+
+function resetClock() {
+    clearInterval(timerInterval); timerInterval = null;
+    timeLeft = 3600;
+    document.getElementById('clock').textContent = "60:00";
+    db.ref('game/time').set("60:00");
+}
+
+function pickCorr(idx) {
+    corrSelected = idx;
+    ['cb-0','cb-1','cb-2','cb-3'].forEach((id, i) => {
+        document.getElementById(id).className = 'corr-btn' + (i === idx ? ' sel-correct' : '');
+    });
+}
+
+function addQ() {
+    const text = document.getElementById('q-text').value.trim();
+    const opts = ['A','B','C','D'].map(l => document.getElementById('opt-' + l).value.trim());
+    if (!text || opts.some(o => !o) || corrSelected === null) return showToast("Complete all fields", true);
+
+    bank.push({ text, opts, correct: corrSelected, pushed: false });
+    renderBank();
+    updateTableHead();
+    showToast("Question added to bank");
+    
+    document.getElementById('q-text').value = '';
+    ['A','B','C','D'].forEach(l => document.getElementById('opt-' + l).value = '');
+}
+
+function renderBank() {
+    document.getElementById('q-bank').innerHTML = bank.map((q, i) => `
+        <div class="q-bank-item ${selectedIdx === i ? 'active' : ''}" onclick="selectedIdx=${i}; renderBank();">
+            <strong>Q${i+1}</strong>: ${q.text.substring(0,35)}...
+            <br><span class="ans-badge">Correct: ${['A','B','C','D'][q.correct]}</span>
+        </div>
+    `).join('');
+}
+
+function pushQ() {
+    if (selectedIdx === null) return showToast("Select a question!");
+    const q = bank[selectedIdx];
+    db.ref('game/current').set({ 
+        qNum: selectedIdx + 1, text: q.text, opts: q.opts, ts: Date.now() 
+    });
+    showToast(`Question ${selectedIdx+1} Live!`);
+}
+
+function pushAll() {
+    if (!bank.length) return;
+    db.ref('game/all').set(bank);
+    showToast("All questions pushed!");
+}
+
+function updateTableHead() {
+    document.getElementById('t-head').innerHTML = '<th>Team</th><th>Score</th>' + bank.map((_, i) => `<th>Q${i+1}</th>`).join('');
+    document.getElementById('corr-row').innerHTML = '<td>Correct Answers</td><td></td>' + bank.map(q => `<td><div class="corr-pill">${['A','B','C','D'][q.correct]}</div></td>`).join('');
+    renderRows();
+}
+
+db.ref('submissions').on('value', snap => {
+    teamsData = snap.val() || {};
+    renderRows();
+});
+
+function renderRows() {
+    const L = ['A','B','C','D'];
+    let html = '';
+    Object.keys(teamsData).sort().forEach(t => {
+        let score = 0;
+        let cells = '';
+        for (let i = 1; i <= bank.length; i++) {
+            const ans = teamsData[t][i];
+            const correctAns = L[bank[i-1].correct];
+            let cls = 'ans-pill';
+            if (ans) {
+                if (ans === correctAns) { cls += ' correct'; score++; }
+                else cls += ' wrong';
+            }
+            cells += `<td><div class="${cls}">${ans || '-'}</div></td>`;
+        }
+        html += `<tr><td style="color:var(--cyan); font-weight:700;">${t.toUpperCase()}</td><td>${score}</td>${cells}</tr>`;
+    });
+    document.getElementById('t-body').innerHTML = html;
+}
+
+function showToast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.getElementById('toast-container').appendChild(t);
+    setTimeout(() => t.remove(), 2500);
+}
+</script>
+</body>
+</html>
